@@ -47,16 +47,38 @@ def feature_a_predict_score(model):
     print(f"\n[기능 A 결과] 예상 시험 점수: {pred:.1f}점 / 환산 학점: {score_to_gpa_grade(pred)}")
     return user_df, pred
 
+# 기능 B: 목표 학점 달성을 위한 추가 공부시간 시뮬레이션
+def feature_b_target_simulation(model, user_df, current_pred):
+    if user_df is None:
+        user_df, current_pred = feature_a_predict_score(model)
+    val = input("\n목표 시험 점수를 입력하세요 [기본값: 90]: ").strip()
+    target = float(val) if val else 90.0
+    if current_pred >= target:
+        print(f" ▶ 현재 습관({current_pred:.1f}점)만 유지해도 목표 달성 가능합니다!")
+        return user_df, current_pred
+    sim_df = user_df.copy()
+    orig_study = float(sim_df["study_hours_per_day"].iloc[0])
+    for add_h in [x * 0.5 for x in range(1, 17)]:
+        sim_df["study_hours_per_day"] = orig_study + add_h
+        new_pred = float(model.predict(sim_df)[0])
+        if new_pred >= target:
+            print(f" ▶ 매일 +{add_h:.1f}시간 추가 공부(총 {orig_study + add_h:.1f}시간) 시 {min(100.0, new_pred):.1f}점으로 목표 달성!")
+            return user_df, current_pred
+    print(" ▶ 공부 시간 외에 SNS/OTT 단축 및 출석률 향상을 병행하세요.")
+    return user_df, current_pred
+
 def main():
     model = load_artifact()["model"]
+    last_user_df, last_pred = None, None
     while True:
         print("\n=== StudyHabit AI ===")
-        print("1. [기능 A] 생활·학습 습관 기반 예상 시험 점수 및 학점 예측")
+        print("1. [기능 A] 예상 시험 점수 및 학점 예측")
+        print("2. [기능 B] 목표 점수 달성을 위한 필요 공부시간 시뮬레이션")
         print("0. 종료")
-        if input("선택: ").strip() == "1":
-            feature_a_predict_score(model)
-        else:
-            break
+        c = input("선택: ").strip()
+        if c == "1": last_user_df, last_pred = feature_a_predict_score(model)
+        elif c == "2": last_user_df, last_pred = feature_b_target_simulation(model, last_user_df, last_pred)
+        elif c == "0": break
 
 if __name__ == "__main__":
     main()
